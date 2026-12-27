@@ -40,12 +40,14 @@ export function Preloader({ onDone }: { onDone: () => void }) {
         letters.forEach((letter, i) => {
           const offset = i - 1 - fraction;
           const distance = Math.min(1, Math.abs(offset));
+          // Recycle each outer glyph only after it has faded out of the window.
+          const edgeFade = Math.max(0, 1 - Math.max(0, Math.abs(offset) - 1) * 2);
           letter.textContent = reelLetter(center + i - 1);
           const bounce = settled && i === 1
             ? -1.5 * Math.sin(Math.min(1, (elapsed - REEL_DURATION) / 120) * Math.PI)
             : 0;
           letter.style.transform = `translateX(${offset * 100}%) translateY(${bounce}px) scale(${1 - distance * 0.42})`;
-          letter.style.opacity = String(1 - distance * 0.78);
+          letter.style.opacity = String((1 - distance * 0.78) * edgeFade);
           letter.style.filter = `blur(${distance * 2.5 + (settled ? 0 : Math.max(0, 1 - elapsed / REEL_DURATION) * 0.65)}px)`;
         });
         if (progress) progress.style.transform = `scaleX(${(position - 1) / 57})`;
