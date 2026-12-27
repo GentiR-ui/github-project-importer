@@ -40,6 +40,7 @@
   --color-ember-glow: var(--ember-glow);
   --color-surface: var(--surface);
   --color-line: var(--line);
+  --color-loading-background: var(--loading-background);
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --animate-marquee: marquee 38s linear infinite;
   --animate-spin-slow: spin 18s linear infinite;
@@ -95,6 +96,7 @@
   color-scheme: dark;
   --radius: 0.75rem;
   --background: oklch(0.145 0.008 50);
+  --loading-background: oklch(0.1433078654 0.0058768641 41.03954946);
   --foreground: oklch(0.95 0.012 80);
   --surface: oklch(0.18 0.009 50);
   --line: oklch(0.95 0.012 80 / 12%);
@@ -162,6 +164,70 @@
     outline: 2px solid var(--ember);
     outline-offset: 3px;
   }
+}
+
+/* The opening reel has exactly three glyphs; all movement stays inside its mask. */
+.studio-preloader {
+  background: var(--loading-background);
+  will-change: transform;
+}
+.preloader-reel {
+  --reel-cell: clamp(5rem, 15vw, 10rem);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(var(--reel-cell) * 3);
+  height: calc(var(--reel-cell) * 1.25);
+}
+.preloader-window {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  contain: layout paint;
+}
+.preloader-letter {
+  position: absolute;
+  left: var(--reel-cell);
+  width: var(--reel-cell);
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--reel-cell) * 0.96);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--foreground);
+  will-change: transform, opacity, filter;
+}
+.preloader-bracket {
+  position: absolute;
+  top: 17%;
+  bottom: 17%;
+  width: 0.45rem;
+  border-block: 1px solid var(--ember);
+  opacity: 0.75;
+}
+.preloader-bracket-left {
+  left: calc(var(--reel-cell) - 0.1rem);
+  border-left: 1px solid var(--ember);
+}
+.preloader-bracket-right {
+  right: calc(var(--reel-cell) - 0.1rem);
+  border-right: 1px solid var(--ember);
+}
+.preloader-progress { transform: scaleX(0); will-change: transform; }
+.studio-preloader[data-phase="settled"] [data-reel-letter]:nth-child(2) {
+  animation: reel-settle-glow 120ms ease-out;
+}
+@keyframes reel-settle-glow {
+  50% { text-shadow: 0 0 8px color-mix(in oklab, var(--foreground) 14%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-preloader, .preloader-letter { will-change: auto; }
+  .preloader-letter:not(:nth-child(2)) { visibility: hidden; }
+  .studio-preloader[data-phase="settled"] [data-reel-letter]:nth-child(2) { animation: none; }
 }
 
 /* Lenis smooth scrolling */

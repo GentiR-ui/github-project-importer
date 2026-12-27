@@ -1,57 +1,87 @@
-import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { EASE } from "./motion";
+import { useEffect, useRef, useState } from "react";
+import { reelPosition, reelLetter, REEL_DURATION, REVEAL_START, TOTAL_DURATION } from "./preloader-reel";
 
-/** Opening curtain with a counter. Calls onDone when the page may animate in. */
+/** Three-letter opening curtain. Animation writes only to this small DOM subtree. */
 export function Preloader({ onDone }: { onDone: () => void }) {
-  const [count, setCount] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(true);
 
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setOpen(false);
-      onDone();
-      return;
-    }
-    const start = performance.now();
-    const length = 1300;
+    const curtain = root.current;
+    if (!curtain) return;
+    const letters = Array.from(curtain.querySelectorAll<HTMLElement>("[data-reel-letter]"));
+    const progress = curtain.querySelector<HTMLElement>("[data-reel-progress]");
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
-    const tick = (now: number) => {
-      const p = Math.min(1, (now - start) / length);
-      setCount(Math.round((1 - Math.pow(1 - p, 3)) * 100));
-      if (p < 1) frame = requestAnimationFrame(tick);
-      else {
-        setOpen(false);
+    let notified = false;
+    const start = performance.now();
+    const finish = () => {
+      if (!notified) {
+        notified = true;
         onDone();
       }
     };
-    frame = requestAnimationFrame(tick);
+    const tick = (now: number) => {
+      const elapsed = now - start;
+      if (reduce) {
+        curtain.dataset["phase"] = "reduced";
+        if (progress) progress.style.transform = "scaleX(1)";
+        if (elapsed >= 180) {
+          finish();
+          setOpen(false);
+          return;
+        }
+      } else {
+        const position = reelPosition(elapsed);
+        const center = Math.round(position);
+        const fraction = position - center;
+        const settled = elapsed >= REEL_DURATION;
+        curtain.dataset["phase"] = settled ? "settled" : "spinning";
+        letters.forEach((letter, i) => {
+          const offset = i - 1 - fraction;
+          const distance = Math.min(1, Math.abs(offset));
+          letter.textContent = reelLetter(center + i - 1);
+          const bounce = settled && i === 1
+            ? -1.5 * Math.sin(Math.min(1, (elapsed - REEL_DURATION) / 120) * Math.PI)
+            : 0;
+          letter.style.transform = `translateX(${offset * 100}%) translateY(${bounce}px) scale(${1 - distance * 0.42})`;
+          letter.style.opacity = String(1 - distance * 0.78);
+          letter.style.filter = `blur(${distance * 2.5 + (settled ? 0 : Math.max(0, 1 - elapsed / REEL_DURATION) * 0.65)}px)`;
+        });
+        if (progress) progress.style.transform = `scaleX(${(position - 1) / 57})`;
+        if (elapsed >= REVEAL_START) {
+          finish();
+          const p = Math.min(1, (elapsed - REVEAL_START) / (TOTAL_DURATION - REVEAL_START));
+          curtain.style.transform = `translateY(${-100 * (1 - Math.pow(1 - p, 3))}%)`;
+          if (p === 1) {
+            setOpen(false);
+            return;
+          }
+        }
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    tick(start);
     return () => cancelAnimationFrame(frame);
   }, [onDone]);
 
+  if (!open) return null;
   return (
-    <AnimatePresence>
-      {open ? (
-        <motion.div
-          key="curtain"
-          aria-hidden="true"
-          className="fixed inset-0 z-[100] flex flex-col justify-between bg-background p-6 sm:p-10"
-          exit={{ y: "-100%" }}
-          transition={{ duration: 0.9, ease: EASE }}
-        >
-          <span className="eyebrow text-muted-foreground">Studio G — Prishtina</span>
-          <div className="flex items-end justify-between">
-            <span className="font-display text-[22vw] leading-[0.8] font-semibold sm:text-[14vw]">
-              {String(count).padStart(3, "0")}
+    <div ref={root} aria-hidden="true" data-testid="studio-preloader" className="studio-preloader fixed inset-0 z-[100] p-6 sm:p-10">
+      <span className="eyebrow text-muted-foreground">Studio G — Prishtina</span>
+      <div className="preloader-reel" data-testid="alphabet-reel">
+        <div className="preloader-window">
+          {["F", "G", "H"].map((letter, i) => (
+            <span key={i} data-reel-letter data-testid={`reel-letter-${i}`} className="preloader-letter font-display" style={{ transform: `translateX(${(i - 1) * 100}%) scale(${i === 1 ? 1 : 0.58})`, opacity: i === 1 ? 1 : 0.22, filter: i === 1 ? "none" : "blur(2.5px)" }}>
+              {letter}
             </span>
-            <span className="eyebrow mb-2 text-ember">Loading</span>
-          </div>
-          <div
-            className="absolute bottom-0 left-0 h-1 bg-gradient-ember"
-            style={{ width: `${count}%` }}
-          />
-        </motion.div>
-      ) : null}
-    </AnimatePresence>
+          ))}
+        </div>
+        <span className="preloader-bracket preloader-bracket-left" />
+        <span className="preloader-bracket preloader-bracket-right" />
+      </div>
+      <span className="eyebrow absolute right-6 bottom-6 text-ember sm:right-10 sm:bottom-10">Loading</span>
+      <div data-reel-progress data-testid="reel-progress" className="preloader-progress absolute bottom-0 left-0 h-px w-full origin-left bg-ember" />
+    </div>
   );
 }
