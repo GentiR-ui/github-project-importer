@@ -148,7 +148,9 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useLocation({ select: (l) => l.pathname });
   const [introDone, setIntroDone] = useState(false);
+  const [curtainGone, setCurtainGone] = useState(false);
   const finishIntro = useCallback(() => setIntroDone(true), []);
+  const finishCurtain = useCallback(() => setCurtainGone(true), []);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -159,7 +161,8 @@ function RootComponent() {
         >
           Skip to content
         </a>
-        <SceneMount />
+        {/* WebGL initialization must not block the opening reel or its exit. */}
+        {curtainGone ? <SceneMount /> : null}
         <Nav />
         <motion.main
           id="content"
@@ -176,7 +179,7 @@ function RootComponent() {
         <div aria-hidden="true" className="grain pointer-events-none fixed inset-0 z-[80]" />
         <Cursor />
         <SmoothScroll />
-        <Preloader onDone={finishIntro} />
+        <Preloader onDone={finishIntro} onExited={finishCurtain} />
         <Toaster />
       </IntroContext.Provider>
     </QueryClientProvider>

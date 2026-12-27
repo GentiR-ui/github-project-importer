@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { reelPosition, reelLetter, REEL_DURATION, REVEAL_START, TOTAL_DURATION } from "./preloader-reel";
 
 /** Three-letter opening curtain. Animation writes only to this small DOM subtree. */
-export function Preloader({ onDone }: { onDone: () => void }) {
+export function Preloader({ onDone, onExited }: { onDone: () => void; onExited?: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(true);
 
@@ -29,6 +29,7 @@ export function Preloader({ onDone }: { onDone: () => void }) {
         if (elapsed >= 180) {
           finish();
           setOpen(false);
+          onExited?.();
           return;
         }
       } else {
@@ -57,6 +58,7 @@ export function Preloader({ onDone }: { onDone: () => void }) {
           curtain.style.transform = `translateY(${-100 * (1 - Math.pow(1 - p, 3))}%)`;
           if (p === 1) {
             setOpen(false);
+            onExited?.();
             return;
           }
         }
@@ -65,7 +67,7 @@ export function Preloader({ onDone }: { onDone: () => void }) {
     };
     tick(start);
     return () => cancelAnimationFrame(frame);
-  }, [onDone]);
+  }, [onDone, onExited]);
 
   if (!open) return null;
   return (
