@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- The fixed 3D backdrop (`src/components/site/Scene.tsx`) is built on three.js with React Three Fiber, lazy-loaded behind `ClientOnly` from the root layout. Before changing it, read the `3d-game` skill when it is in your skill list. Why: flicker, freezes and lag in a three.js scene have causes the obvious fix misses.
+- Page sections are opaque (`Band`) except page heroes and the footer call to action, which stay transparent so the 3D letter shows through. Why: text must never sit on top of the chrome letter.
+- Site copy, services and projects live in `src/lib/content.ts`. Why: one place to change what the studio says and shows.
+- Contact form submissions are stored in `contact_submissions` by the server function in `src/lib/contact.functions.ts`, which then notifies the project owner. Why: a lead must never exist only in the browser.

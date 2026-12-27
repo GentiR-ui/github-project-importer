@@ -4,11 +4,22 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useLocation,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { motion } from "motion/react";
+
+import { Toaster } from "@/components/ui/sonner";
+import { Cursor } from "@/components/site/Cursor";
+import { Footer } from "@/components/site/Footer";
+import { IntroContext } from "@/components/site/motion";
+import { Nav } from "@/components/site/Nav";
+import { Preloader } from "@/components/site/Preloader";
+import { SceneMount } from "@/components/site/SceneMount";
+import { SmoothScroll } from "@/components/site/SmoothScroll";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -81,21 +92,36 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "Studio G — Brands, websites & motion from Prishtina" },
+      {
+        name: "description",
+        content:
+          "Studio G is a design studio in Prishtina, Kosova, for brand identity, web design, development, motion and 3D.",
+      },
+      { name: "author", content: "Studio G" },
+      { name: "theme-color", content: "#14110f" },
+      { property: "og:site_name", content: "Studio G" },
+      { property: "og:title", content: "Studio G — Brands, websites & motion from Prishtina" },
+      {
+        property: "og:description",
+        content:
+          "Studio G is a design studio in Prishtina, Kosova, for brand identity, web design, development, motion and 3D.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       {
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Geist:wght@300..600&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap",
+      },
     ],
   }),
   shellComponent: RootShell,
@@ -120,11 +146,39 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useLocation({ select: (l) => l.pathname });
+  const [introDone, setIntroDone] = useState(false);
+  const finishIntro = useCallback(() => setIntroDone(true), []);
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <IntroContext.Provider value={introDone}>
+        <a
+          href="#content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[110] focus:rounded-full focus:bg-foreground focus:px-4 focus:py-2 focus:text-background"
+        >
+          Skip to content
+        </a>
+        <SceneMount />
+        <Nav />
+        <motion.main
+          id="content"
+          key={pathname}
+          className="relative z-10"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.6, ease: "easeOut" }}
+        >
+          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+          <Outlet />
+        </motion.main>
+        <Footer />
+        <div aria-hidden="true" className="grain pointer-events-none fixed inset-0 z-[80]" />
+        <Cursor />
+        <SmoothScroll />
+        <Preloader onDone={finishIntro} />
+        <Toaster />
+      </IntroContext.Provider>
     </QueryClientProvider>
   );
 }
