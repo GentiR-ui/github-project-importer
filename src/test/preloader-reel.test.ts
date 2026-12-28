@@ -26,4 +26,13 @@ describe("Studio G alphabet reel", () => {
     expect(step(1800)).toBe(0);
     expect(TOTAL_DURATION).toBe(2350);
   });
+  it("keeps moving until G and joins the slowdown seamlessly", () => {
+    for (let time = 0; time < 1800; time += 1) {
+      expect(reelPosition(time + 1)).toBeGreaterThan(reelPosition(time));
+    }
+    const before = reelPosition(600) - reelPosition(599);
+    const after = reelPosition(601) - reelPosition(600);
+    expect(after).toBeCloseTo(before, 7);
+    expect(reelPosition(1800) - reelPosition(1700)).toBeGreaterThan(0.3);
+  });
 });

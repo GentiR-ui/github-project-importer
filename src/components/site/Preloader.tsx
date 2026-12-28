@@ -41,15 +41,21 @@ export function Preloader({ onDone, onExited }: { onDone: () => void; onExited?:
         letters.forEach((letter, i) => {
           const offset = i - 1 - fraction;
           const distance = Math.min(1, Math.abs(offset));
+          const softness = distance * distance * (3 - 2 * distance);
           // Recycle each outer glyph only after it has faded out of the window.
-          const edgeFade = Math.max(0, 1 - Math.max(0, Math.abs(offset) - 1) * 2);
-          letter.textContent = reelLetter(center + i - 1);
+          const edge = Math.min(1, Math.max(0, (Math.abs(offset) - 1) * 2));
+          const edgeFade = 1 - edge * edge * (3 - 2 * edge);
+          const glyph = reelLetter(center + i - 1);
+          if (letter.textContent !== glyph) {
+            letter.textContent = glyph;
+            letter.dataset["glyph"] = glyph;
+          }
           const bounce = settled && i === 1
             ? -1.5 * Math.sin(Math.min(1, (elapsed - REEL_DURATION) / 120) * Math.PI)
             : 0;
-          letter.style.transform = `translateX(${offset * 100}%) translateY(${bounce}px) scale(${1 - distance * 0.42})`;
-          letter.style.opacity = String((1 - distance * 0.78) * edgeFade);
-          letter.style.filter = `blur(${distance * 2.5 + (settled ? 0 : Math.max(0, 1 - elapsed / REEL_DURATION) * 0.65)}px)`;
+          letter.style.transform = `translateX(${offset * 100}%) translateY(${bounce}px) scale(${1 - softness * 0.42})`;
+          letter.style.opacity = String((1 - softness * 0.78) * edgeFade);
+          letter.style.filter = `blur(${softness * 2.5 + (settled ? 0 : Math.max(0, 1 - elapsed / REEL_DURATION) * 0.65)}px)`;
         });
         if (progress) progress.style.transform = `scaleX(${(position - 1) / 57})`;
         if (elapsed >= REVEAL_START) {
@@ -76,7 +82,7 @@ export function Preloader({ onDone, onExited }: { onDone: () => void; onExited?:
       <div className="preloader-reel" data-testid="alphabet-reel">
         <div className="preloader-window">
           {["F", "G", "H"].map((letter, i) => (
-            <span key={i} data-reel-letter data-testid={`reel-letter-${i}`} className="preloader-letter font-display" style={{ transform: `translateX(${(i - 1) * 100}%) scale(${i === 1 ? 1 : 0.58})`, opacity: i === 1 ? 1 : 0.22, filter: i === 1 ? "none" : "blur(2.5px)" }}>
+            <span key={i} data-reel-letter data-glyph={letter} data-testid={`reel-letter-${i}`} className="preloader-letter font-display" style={{ transform: `translateX(${(i - 1) * 100}%) scale(${i === 1 ? 1 : 0.58})`, opacity: i === 1 ? 1 : 0.22, filter: i === 1 ? "none" : "blur(2.5px)" }}>
               {letter}
             </span>
           ))}

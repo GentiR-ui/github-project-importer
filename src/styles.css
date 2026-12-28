@@ -201,6 +201,7 @@
   color: var(--foreground);
   will-change: transform, opacity, filter;
 }
+.preloader-letter[data-glyph="G"] { color: var(--ember); }
 .preloader-bracket {
   position: absolute;
   top: 17%;
@@ -222,7 +223,7 @@
   animation: reel-settle-glow 120ms ease-out;
 }
 @keyframes reel-settle-glow {
-  50% { text-shadow: 0 0 8px color-mix(in oklab, var(--foreground) 14%, transparent); }
+  50% { text-shadow: 0 0 8px color-mix(in oklab, var(--ember) 14%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) {
   .studio-preloader, .preloader-letter { will-change: auto; }
