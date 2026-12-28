@@ -19,54 +19,56 @@ export function OceanSurface() {
     let lastMove = 0;
     let lastX = -100;
     let lastY = -100;
-    const colors = getComputedStyle(document.documentElement);
-    const bone = colors.getPropertyValue("--foreground").trim();
-    const ember = colors.getPropertyValue("--ember").trim();
+    let pixels: ImageData;
+    let renderWidth = 0;
+    let renderHeight = 0;
 
     const draw = (now: number) => {
-      ctx.clearRect(0, 0, width, height);
-      const time = motion.matches ? 0 : now * 0.00018;
+      const time = motion.matches ? 0 : now * 0.00024;
       ripples = ripples.filter((r) => now - r.born < 2400);
       canvas.dataset["ripples"] = String(ripples.length);
-      // Sparse, low-contrast reflections suggest water, rather than a visible grid.
-      ctx.lineWidth = 0.7;
-      ctx.strokeStyle = bone;
-      const spacing = 26;
-      for (let row = -1; row < height / spacing + 1; row++) {
-        const base = row * spacing;
-        ctx.globalAlpha = 0.025 + 0.018 * (0.5 + 0.5 * Math.sin(row * 0.73));
-        ctx.beginPath();
-        for (let x = 0; x <= width + 12; x += 12) {
-          let y = base + Math.sin(x * 0.006 + row * 0.32 + time) * 5
-            + Math.sin(x * 0.011 - row * 0.41 - time * 0.7) * 2.5;
+      // Shade a continuous, irregular height field instead of drawing wave outlines.
+      // The small raster is smoothly enlarged: quiet liquid reflections, not a grid.
+      const data = pixels.data;
+      for (let row = 0; row < renderHeight; row++) {
+        const y = row / renderHeight * height;
+        for (let col = 0; col < renderWidth; col++) {
+          const x = col / renderWidth * width;
+          const u = x * 0.011;
+          const v = y * 0.014;
+          const a = u * 0.7 + v * 0.8 + time;
+          const b = u * -0.9 + v * 0.5 - time * 0.8;
+          const warp = Math.sin(a) * 1.4 + Math.sin(b) * 0.9;
+          const c = u * 1.7 - v * 1.1 + warp + time * 0.45;
+          const d = u * 0.8 + v * 2.2 - warp * 0.7 - time * 0.6;
+          let nx = Math.cos(a) * 0.28 - Math.cos(b) * 0.24
+            + Math.cos(c) * 0.3 + Math.cos(d) * 0.12;
+          let ny = Math.cos(a) * 0.32 + Math.cos(b) * 0.2
+            - Math.cos(c) * 0.2 + Math.cos(d) * 0.3;
           for (const r of ripples) {
             const age = (now - r.born) / 1000;
-            const distance = Math.hypot(x - r.x, (base - r.y) * 1.25);
-            const front = distance - age * 100;
-            y += Math.sin(front * 0.065) * Math.exp(-(front * front) / 4200)
-              * Math.pow(1 - age / 2.4, 2) * r.strength * 6;
+            const dx = x - r.x;
+            const dy = (y - r.y) * 1.2;
+            const distance = Math.hypot(dx, dy) + 0.001;
+            const front = distance - age * 115;
+            const slope = Math.cos(front * 0.075) * Math.exp(-front * front / 2600)
+              * Math.pow(1 - age / 2.4, 2) * Math.min(1, age * 10) * r.strength;
+            nx += dx / distance * slope * 1.4;
+            ny += dy / distance * slope * 1.4;
           }
-          if (x === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-      }
-      // Soft concentric highlights dissipate into the surface after a touch.
-      for (const r of ripples) {
-        const age = (now - r.born) / 1000;
-        for (let ring = 0; ring < 3; ring++) {
-          const radius = age * 100 - ring * 17;
-          if (radius <= 0) continue;
-          const fade = Math.pow(1 - age / 2.4, 2) * Math.min(1, age * 5);
-          ctx.globalAlpha = fade * r.strength * (ring === 0 ? 0.11 : 0.055);
-          ctx.strokeStyle = ring === 1 ? ember : bone;
-          ctx.lineWidth = 0.8;
-          ctx.beginPath();
-          ctx.ellipse(r.x, r.y, radius, radius * 0.8, 0, 0, Math.PI * 2);
-          ctx.stroke();
+          const normal = Math.sqrt(nx * nx + ny * ny + 1);
+          const reflection = Math.max(0, (nx * -0.28 + ny * -0.35 + 0.89) / normal);
+          const glint = Math.pow(reflection, 18);
+          const pool = Math.exp(-Math.pow((x / width - 0.65) * 1.6, 2)
+            - Math.pow((y / height - 0.48) * 1.25, 2));
+          const index = (row * renderWidth + col) * 4;
+          data[index] = 148;
+          data[index + 1] = 153;
+          data[index + 2] = 151;
+          data[index + 3] = Math.round((3 + glint * 51) * pool);
         }
       }
-      ctx.globalAlpha = 1;
+      ctx.putImageData(pixels, 0, 0);
     };
 
     const tick = (now: number) => {
@@ -85,10 +87,12 @@ export function OceanSurface() {
     const resize = () => {
       width = window.innerWidth;
       height = window.innerHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const scale = Math.min(1, 240 / width, 300 / height);
+      renderWidth = Math.max(1, Math.round(width * scale));
+      renderHeight = Math.max(1, Math.round(height * scale));
+      canvas.width = renderWidth;
+      canvas.height = renderHeight;
+      pixels = ctx.createImageData(renderWidth, renderHeight);
       sync();
     };
     const disturb = (e: PointerEvent, click: boolean) => {
